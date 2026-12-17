@@ -37,9 +37,7 @@ in_guard() { docker exec "$guard" "$@"; }
 healthy() {
     local name=$1
     for _ in $(seq 1 60); do
-        case "$(docker inspect -f '{{.State.Health.Status}}' "$name")" in
-            healthy) return 0 ;;
-        esac
+        [[ "$(docker inspect -f '{{.State.Health.Status}}' "$name")" == healthy ]] && return 0
         sleep 2
     done
     return 1
