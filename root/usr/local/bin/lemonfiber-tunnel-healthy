@@ -1,0 +1,10 @@
+#!/bin/bash
+# Healthy once the start script has written the tunnel's configuration, or said why it wrote
+# none, and the kill switch reads back over IPv4 and IPv6. Prints nothing.
+set -u
+[[ -e /run/lemonfiber-tunnel/ready ]] || exit 1
+for tables in iptables ip6tables; do
+    rules=$("$tables" -S OUTPUT 2>/dev/null) || exit 1
+    [[ $'\n'"$rules"$'\n' == *$'\n-P OUTPUT DROP\n'* ]] || exit 1
+done
+exit 0

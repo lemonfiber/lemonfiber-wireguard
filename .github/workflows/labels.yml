@@ -1,0 +1,14 @@
+# Keep this repo's labels in sync with the canonical set in the spec (OPS-R12).
+name: labels
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "10 4 * * 1"
+permissions:
+  contents: read
+jobs:
+  sync:
+    permissions:
+      contents: read
+      issues: write
+    uses: lemonfiber/spec/.github/workflows/label-sync.yml@15d4a80a0e2510dac9693b5672dee1c9342a6688 # v1.0.210
