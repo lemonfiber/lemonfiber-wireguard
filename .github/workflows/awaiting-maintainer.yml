@@ -25,4 +25,4 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: lemonfiber/spec/.github/workflows/awaiting-maintainer.yml@0d225ea2931ccf9bd9e8b84b268909fbf8fc679e # v1.0.206
+    uses: lemonfiber/spec/.github/workflows/awaiting-maintainer.yml@15d4a80a0e2510dac9693b5672dee1c9342a6688 # v1.0.210
