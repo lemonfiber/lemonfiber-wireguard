@@ -160,6 +160,20 @@ for wrong in 'touch /tmp/ran' 'iptables -t mangle -A NOWHERE -j TTL --ttl-set 64
     check "the rule is named" bash -c "docker logs $guard 2>&1 | grep -qF -- \"\$0\"" "$wrong"
     docker rm -fv "$guard" >/dev/null
 done
+for unreadable in empty directory; do
+    rm -rf "$rules/last"
+    if [[ "$unreadable" == empty ]]; then printf '\n  \n' > "$rules/last"; else mkdir "$rules/last"; fi
+    answering
+    check "never healthy where the last rules are: $unreadable" never_healthy "$guard"
+    check "the path is named where the last rules are: $unreadable" bash -c "docker logs $guard 2>&1 | grep -qF 'the last rules cannot be read: /etc/lemonfiber/last-rules'"
+    docker rm -fv "$guard" >/dev/null
+done
+rm -rf "$rules/last"
+printf '%s\n' 'iptables -t mangle -A POSTROUTING -j TTL --ttl-set 64' > "$rules/last"
+answering
+check "healthy with last rules that leave the engine's resolver alone" healthy "$guard"
+check "the engine's resolver is refused by the last rules alone" bash -c "rules=\$(docker exec $guard iptables -S OUTPUT) && [[ \$rules == *'-P OUTPUT DROP'* && \$rules != *127.0.0.11* ]]"
+docker rm -fv "$guard" >/dev/null
 rm -rf "$rules"
 
 echo "-- an endpoint by name is refused, with the cure"
