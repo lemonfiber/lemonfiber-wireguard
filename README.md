@@ -51,7 +51,9 @@ with; the image refuses a name and says so as it starts.
    that was closed from its first moment. The last of them refuses the engine's resolver, so whoever
    finds it refused knows that all of them ran. At the first line that is another command or
    fails it says which, writes no configuration and is never healthy, and so it is where that
-   path is there and is no readable file holding a rule.
+   path is there and is no readable file holding a rule. The kill switch stands before any of
+   this, whatever is wrong with them. Only the engine's resolver is not refused then, since
+   finding it refused would say that the last rules ran.
 3. It writes `/config/wg_confs/wg0.conf`, readable by root alone, with a persistent keepalive
    of 25 seconds for the peer and the resolvers it was handed, routing everything through the
    tunnel but WireGuard's own packets to the peer. Where something it needs is missing or not

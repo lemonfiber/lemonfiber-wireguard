@@ -71,6 +71,13 @@ reaches_nothing() {
         && ! docker exec "$from" nslookup -timeout=3 example.com "$address" 2>/dev/null >/dev/null
 }
 
+refuses_a_packet_out() {
+    local address
+    address=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAddress}}" "$outside")
+    docker exec "$guard" true || return 1
+    ! docker exec "$guard" nc -z -w 3 "$address" 8080 2>/dev/null
+}
+
 kill_switch() {
     local rules
     for tables in iptables ip6tables; do
@@ -156,6 +163,8 @@ for wrong in 'touch /tmp/ran' 'iptables -t mangle -A NOWHERE -j TTL --ttl-set 64
     printf '%s\n' "$wrong" 'iptables -I OUTPUT 1 -d 127.0.0.11 -j DROP' > "$rules/last"
     answering
     check "never healthy after a last rule that is wrong: $wrong" never_healthy "$guard"
+    check "the kill switch stands over IPv4 and IPv6 after it" kill_switch
+    check "a packet out is refused after it" refuses_a_packet_out
     check "nothing after it is run" bash -c "! docker exec $guard test -e /tmp/ran && ! docker exec $guard test -e /config/wg_confs/wg0.conf"
     check "the rule is named" bash -c "docker logs $guard 2>&1 | grep -qF -- \"\$0\"" "$wrong"
     docker rm -fv "$guard" >/dev/null
@@ -165,6 +174,8 @@ for unreadable in empty directory; do
     if [[ "$unreadable" == empty ]]; then printf '\n  \n' > "$rules/last"; else mkdir "$rules/last"; fi
     answering
     check "never healthy where the last rules are: $unreadable" never_healthy "$guard"
+    check "the kill switch stands over IPv4 and IPv6 where the last rules are: $unreadable" kill_switch
+    check "a packet out is refused where the last rules are: $unreadable" refuses_a_packet_out
     check "the path is named where the last rules are: $unreadable" bash -c "docker logs $guard 2>&1 | grep -qF 'the last rules cannot be read: /etc/lemonfiber/last-rules'"
     docker rm -fv "$guard" >/dev/null
 done
