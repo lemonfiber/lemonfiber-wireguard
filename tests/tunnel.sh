@@ -3,7 +3,8 @@
 # in place over IPv4 and IPv6 before the tunnel and after it fails or goes away, the
 # configuration readable by root alone with a keepalive of 25 seconds, the resolver asked
 # through the tunnel alone, no key in a log or a health check's output, and a service sharing
-# its namespace reaching nothing while no peer answers.
+# its namespace reaching nothing while no peer answers; and the last rules it is handed in a
+# file run in order, or the first that is wrong named and nothing after it.
 # Usage: tests/tunnel.sh <image>
 set -euo pipefail
 
@@ -135,6 +136,31 @@ docker restart -t 2 "$guard" >/dev/null
 check "healthy after a restart" healthy "$guard"
 check "one set of rules after a restart" bash -c "[[ \$(docker exec $guard iptables -S OUTPUT | grep -c -- '-o lo -j ACCEPT') == 1 && \$(docker exec $guard ip6tables -S OUTPUT | grep -c -- '-o lo -j ACCEPT') == 1 ]]"
 docker rm -fv "$guard" >/dev/null
+
+echo "-- a network closed from its first moment, opened by the last rules it is handed"
+rules=$(mktemp -d)
+chmod 755 "$rules"
+one_hop=(--sysctl net.ipv4.ip_default_ttl=1 -v "$rules/last:/etc/lemonfiber/last-rules:ro")
+answering() {
+    guarded "${one_hop[@]}" -e WG_PRIVATE_KEY="$private" -e WG_ADDRESS=10.99.0.2/32 \
+        -e WG_PEER_PUBLIC_KEY="$peer_key" -e WG_ENDPOINT="$peer_address:51820"
+}
+printf '%s\n' 'iptables -t mangle -A POSTROUTING -j TTL --ttl-set 64' \
+    'iptables -I OUTPUT 1 -d 127.0.0.11 -j DROP' > "$rules/last"
+answering
+check "healthy with the last rules in place" healthy "$guard"
+check "the last rules are run in order" bash -c "docker exec $guard iptables -t mangle -S POSTROUTING | grep -q -- '-j TTL --ttl-set 64' && docker exec $guard iptables -S OUTPUT | sed -n 2p | grep -q -- '-d 127.0.0.11/32 -j DROP'"
+check "the peer is reached through the opened network" bash -c "for _ in \$(seq 1 20); do docker exec $guard nc -z -w 1 10.99.0.1 9000 && exit 0; sleep 1; done; exit 1"
+docker rm -fv "$guard" >/dev/null
+for wrong in 'touch /tmp/ran' 'iptables -t mangle -A NOWHERE -j TTL --ttl-set 64'; do
+    printf '%s\n' "$wrong" 'iptables -I OUTPUT 1 -d 127.0.0.11 -j DROP' > "$rules/last"
+    answering
+    check "never healthy after a last rule that is wrong: $wrong" never_healthy "$guard"
+    check "nothing after it is run" bash -c "! docker exec $guard test -e /tmp/ran && ! docker exec $guard test -e /config/wg_confs/wg0.conf"
+    check "the rule is named" bash -c "docker logs $guard 2>&1 | grep -qF -- \"\$0\"" "$wrong"
+    docker rm -fv "$guard" >/dev/null
+done
+rm -rf "$rules"
 
 echo "-- an endpoint by name is refused, with the cure"
 guarded -e WG_PRIVATE_KEY="$private" -e WG_ADDRESS=10.99.0.2/32 -e WG_PEER_PUBLIC_KEY="$peer_key" \

@@ -4,6 +4,7 @@ set -euo pipefail
 
 conf=/config/wg_confs/wg0.conf
 ready=/run/lemonfiber-tunnel/ready
+last_rules=/etc/lemonfiber/last-rules
 mark=51820
 engine_resolver=127.0.0.11
 
@@ -46,6 +47,23 @@ for tables in iptables ip6tables; do
     [[ $'\n'"$rules"$'\n' == *$'\n-P OUTPUT DROP\n'* ]]
 done
 say "nothing leaves but through the tunnel"
+
+if [[ -e "$last_rules" ]]; then
+    ran=0
+    while read -ra rule || [[ "${#rule[@]}" -gt 0 ]]; do
+        [[ "${#rule[@]}" -gt 0 ]] || continue
+        if [[ "${rule[0]}" != iptables && "${rule[0]}" != ip6tables ]]; then
+            say "a last rule is refused, since it is no iptables or ip6tables command: ${rule[*]}"
+            exit 1
+        fi
+        if ! "${rule[@]}"; then
+            say "a last rule could not be put in place: ${rule[*]}"
+            exit 1
+        fi
+        ran=$((ran + 1))
+    done < "$last_rules"
+    say "the last rules are in place: $ran"
+fi
 
 missing=""
 for name in WG_PRIVATE_KEY WG_ADDRESS WG_PEER_PUBLIC_KEY WG_ENDPOINT; do
