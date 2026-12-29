@@ -44,13 +44,22 @@ with; the image refuses a name and says so as it starts.
 1. It refuses, over IPv4 and IPv6, everything leaving its network namespace but through the
    loopback interface, through the tunnel's interface, the answers to connections made to
    it, and WireGuard's own packets to the peer's address and port. The engine's resolver,
-   which answers on the loopback interface and asks outside the tunnel, is refused too. The
-   rules are written afresh at every start, so a restart leaves one set of them.
-2. It writes `/config/wg_confs/wg0.conf`, readable by root alone, with a persistent keepalive
+   which answers on the loopback interface and asks outside the tunnel, is refused too, by
+   the last rules below where it is handed any. The rules are written afresh at every start,
+   so a restart leaves one set of them.
+2. It runs each `iptables` and `ip6tables` command of `/etc/lemonfiber/last-rules`, where
+   that file is there, one to a line and in order. lemonfiber hands it the rules that open a
+   network that was closed from its first moment. The last of them refuses the engine's
+   resolver, so whoever finds it refused knows that all of them ran. At the first line that
+   is another command or fails it says which, writes no configuration and is never healthy,
+   and so it is where that path is there and is no readable file holding a rule. The kill
+   switch stands before any of this, whatever is wrong with them. Only the engine's resolver
+   is not refused then, since finding it refused would say that the last rules ran.
+3. It writes `/config/wg_confs/wg0.conf`, readable by root alone, with a persistent keepalive
    of 25 seconds for the peer and the resolvers it was handed, routing everything through the
    tunnel but WireGuard's own packets to the peer. Where something it needs is missing or not
    in the shape expected, it writes nothing, says which, and the kill switch stays.
-3. linuxserver.io's image brings the tunnel up from that file. Where it fails, or the
+4. linuxserver.io's image brings the tunnel up from that file. Where it fails, or the
    tunnel's interface goes away later, the kill switch stays and nothing leaves.
 
 It logs no key, and its health check prints nothing. It is healthy once the kill switch reads

@@ -4,6 +4,7 @@ set -euo pipefail
 
 conf=/config/wg_confs/wg0.conf
 ready=/run/lemonfiber-tunnel/ready
+last_rules=/etc/lemonfiber/last-rules
 mark=51820
 engine_resolver=127.0.0.11
 
@@ -30,12 +31,19 @@ elif [[ "${WG_ENDPOINT:-}" =~ ^\[(${v6})\]:${port}$ ]]; then
     endpoint_port="${WG_ENDPOINT##*:}"
 fi
 
+handed=""
+if [[ -e "$last_rules" || -L "$last_rules" ]]; then
+    handed=yes
+fi
+
 for tables in iptables ip6tables; do
     family=4
     [[ "$tables" == ip6tables ]] && family=6
     "$tables" -P OUTPUT DROP
     "$tables" -F OUTPUT
-    [[ "$family" == 4 ]] && "$tables" -A OUTPUT -d "$engine_resolver" -j DROP
+    if [[ "$family" == 4 && -z "$handed" ]]; then
+        "$tables" -A OUTPUT -d "$engine_resolver" -j DROP
+    fi
     "$tables" -A OUTPUT -o lo -j ACCEPT
     "$tables" -A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
     "$tables" -A OUTPUT -o wg0 -j ACCEPT
@@ -46,6 +54,27 @@ for tables in iptables ip6tables; do
     [[ $'\n'"$rules"$'\n' == *$'\n-P OUTPUT DROP\n'* ]]
 done
 say "nothing leaves but through the tunnel"
+
+if [[ -n "$handed" ]]; then
+    if [[ ! -f "$last_rules" || ! -r "$last_rules" ]] || ! grep -q '[^[:space:]]' "$last_rules"; then
+        say "the last rules cannot be read: $last_rules is no file holding at least one"
+        exit 1
+    fi
+    ran=0
+    while read -ra rule || [[ "${#rule[@]}" -gt 0 ]]; do
+        [[ "${#rule[@]}" -gt 0 ]] || continue
+        if [[ "${rule[0]}" != iptables && "${rule[0]}" != ip6tables ]]; then
+            say "a last rule is refused, since it is no iptables or ip6tables command: ${rule[*]}"
+            exit 1
+        fi
+        if ! "${rule[@]}"; then
+            say "a last rule could not be put in place: ${rule[*]}"
+            exit 1
+        fi
+        ran=$((ran + 1))
+    done < "$last_rules"
+    say "the last rules are in place: $ran"
+fi
 
 missing=""
 for name in WG_PRIVATE_KEY WG_ADDRESS WG_PEER_PUBLIC_KEY WG_ENDPOINT; do
