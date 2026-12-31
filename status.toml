@@ -1,0 +1,17 @@
+# What this repository implements, one row per requirement (OPS-R74).
+#
+# `done` means this repository's share of the requirement is finished, `partial` that
+# its share is started and not finished, `open` that nothing here meets it yet. A
+# requirement is met only where a searched repository records it `done` and none
+# records it `partial` or `open` (ADR-0065). The release gate and the no-stubs gate
+# read this file; a pull request that changes whether a requirement is met changes its
+# row.
+#
+# Reading whether the tunnel is up is the adapter's, in `lemonfiber-plugins/wireguard`;
+# writing the last rules and waiting for them is the core's. The `tunnel` workflow runs
+# `tests/tunnel.sh` against the image on every pull request and on every push to `main`.
+
+requirement = [
+  { id = "ARCH-R920", state = "done", evidence = ["root/etc/s6-overlay/s6-rc.d/init-lemonfiber-tunnel/run::PersistentKeepalive = 25", "tests/tunnel.sh::the keepalive is 25 seconds"] },
+  { id = "ARCH-R1050", state = "done", evidence = ["root/etc/s6-overlay/s6-rc.d/init-lemonfiber-tunnel/run", "tests/tunnel.sh::the last rules are run in order", "tests/tunnel.sh::never healthy after a last rule that is wrong", "tests/tunnel.sh::the kill switch stands over IPv4 and IPv6 after it", "tests/tunnel.sh::nothing after it is run", "tests/tunnel.sh::the path is named where the last rules are", "tests/tunnel.sh::the engine's resolver is refused by the last rules alone"] },
+]
