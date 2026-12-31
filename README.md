@@ -21,6 +21,7 @@ its network namespace, and pins it by digest.
 | `root/etc/s6-overlay/s6-rc.d/init-lemonfiber-tunnel/` | The start script, a step linuxserver.io's init runs after it makes the configuration directory and before it brings any tunnel up |
 | `root/usr/local/bin/lemonfiber-tunnel-healthy` | The health check |
 | `tests/tunnel.sh` | Starts the image beside a WireGuard peer and holds it to everything below |
+| `status.toml` | What this repository holds of each requirement, and the test that shows it |
 | `NOTICE.md` | What the image adds to linuxserver.io's, copied into the image with `LICENSE` |
 
 ## What it is handed
